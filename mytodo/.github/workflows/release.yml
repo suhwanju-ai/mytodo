@@ -1,0 +1,104 @@
+name: Release Build (matrix)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: cargo check + test + clippy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mytodo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mytodo
+      - run: cargo check --all-targets
+      - run: cargo test --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+
+  build:
+    name: ${{ matrix.os }} build + package
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: mytodo-windows.msi
+            artifact-path: mytodo/target/wix/*.msi
+            extra-tools: cargo-wix
+            package-cmd: |
+              cargo build --release
+              cargo install cargo-wix --locked
+              cargo wix --no-build --nocapture --culture ko-kr
+          - os: macos-latest
+            artifact: mytodo-macos.dmg
+            artifact-path: mytodo/target/release/bundle/osx/*.dmg
+            extra-tools: cargo-bundle
+            package-cmd: |
+              cargo build --release
+              cargo install cargo-bundle --locked
+              cargo bundle --release
+              cd target/release/bundle/osx
+              hdiutil create -volname "MyTodo" -srcfolder "MyTodo.app" -ov -format UDZO MyTodo.dmg
+          - os: ubuntu-latest
+            artifact: mytodo-linux.AppImage
+            artifact-path: mytodo/target/release/bundle/linux/*.AppImage
+            extra-tools: linuxdeploy
+            package-cmd: |
+              sudo apt-get update
+              sudo apt-get install -y libgtk-3-dev libxdo-dev libssl-dev pkg-config
+              curl -L -o /usr/local/bin/linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+              curl -L -o /usr/local/bin/appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+              chmod +x /usr/local/bin/linuxdeploy /usr/local/bin/appimagetool
+              bash scripts/installer-linux.sh
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: mytodo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mytodo
+      - name: Package (${{ matrix.extra-tools }})
+        run: ${{ matrix.package-cmd }}
+        shell: bash
+      - name: Verify size budget
+        run: |
+          set -e
+          BIN="target/release/mytodo"
+          [ -f "$BIN.exe" ] && BIN="$BIN.exe"
+          SIZE=$(stat -c%s "$BIN" 2>/dev/null || stat -f%z "$BIN")
+          echo "Binary size: $SIZE bytes"
+          # 25 MiB ceiling per PRD §4
+          test "$SIZE" -le 26214400 || (echo "exe size exceeds 25 MiB"; exit 1)
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact-path }}
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ./artifacts/**/*

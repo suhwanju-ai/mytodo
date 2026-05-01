@@ -1,0 +1,9 @@
+/mytodo/target
+Cargo.lock
+*.db
+*.db-shm
+*.db-wal
+.claude
+node_modules
+dist
+.env

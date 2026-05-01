@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--
+  WiX 인스톨러 템플릿 (cargo-wix). `cargo wix` 가 이 파일을 입력으로
+  target/wix/mytodo-*.msi 를 생성한다. GUID 는 Cargo.toml 의
+  [package.metadata.wix] 에서 고정 (업그레이드 시 동일성 유지를 위함).
+
+  사용 명령:
+    1) cargo install cargo-wix
+    2) cargo build then cargo wix (no-build) — 이미 release 빌드한 후
+    3) cargo wix                            — 빌드와 msi 한 번에
+-->
+<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+
+    <Product
+        Id='*'
+        Name='MyTodo'
+        UpgradeCode='5F7E3A4B-9C2D-4E11-9B3F-8A1C6D2E0F47'
+        Manufacturer='MyTodo'
+        Language='1042'
+        Codepage='949'
+        Version='$(var.Version)'>
+
+        <Package Id='*'
+            Keywords='Installer'
+            Description='MyTodo $(var.Version) Installer'
+            Manufacturer='MyTodo'
+            InstallerVersion='450'
+            Languages='1042'
+            Compressed='yes'
+            InstallScope='perMachine'
+            SummaryCodepage='949' />
+
+        <MajorUpgrade
+            Schedule='afterInstallInitialize'
+            DowngradeErrorMessage='상위 버전이 이미 설치되어 있습니다.' />
+
+        <Media Id='1' Cabinet='media1.cab' EmbedCab='yes' DiskPrompt='CD-ROM #1' />
+        <Property Id='DiskPrompt' Value='MyTodo $(var.Version) Installation' />
+
+        <Directory Id='TARGETDIR' Name='SourceDir'>
+            <Directory Id='ProgramFiles64Folder' Name='PFiles'>
+                <Directory Id='APPLICATIONFOLDER' Name='MyTodo'>
+                    <Component Id='binary0' Guid='*' Win64='yes'>
+                        <File
+                            Id='exe0'
+                            Name='mytodo.exe'
+                            DiskId='1'
+                            Source='target\release\mytodo.exe'
+                            KeyPath='yes' />
+                    </Component>
+                </Directory>
+            </Directory>
+
+            <Directory Id='ProgramMenuFolder'>
+                <Directory Id='ApplicationProgramsFolder' Name='MyTodo'>
+                    <Component Id='ApplicationShortcut' Guid='*'>
+                        <Shortcut Id='ApplicationStartMenuShortcut'
+                            Name='MyTodo'
+                            Description='개인 할일 관리'
+                            Target='[APPLICATIONFOLDER]mytodo.exe'
+                            WorkingDirectory='APPLICATIONFOLDER' />
+                        <RemoveFolder Id='ApplicationProgramsFolder' On='uninstall' />
+                        <RegistryValue
+                            Root='HKCU'
+                            Key='Software\MyTodo\MyTodo'
+                            Name='installed'
+                            Type='integer'
+                            Value='1'
+                            KeyPath='yes' />
+                    </Component>
+                </Directory>
+            </Directory>
+        </Directory>
+
+        <Feature
+            Id='Binaries'
+            Title='Application'
+            Description='Installs all binaries.'
+            Level='1'
+            ConfigurableDirectory='APPLICATIONFOLDER'
+            AllowAdvertise='no'
+            Display='expand'
+            Absent='disallow'>
+            <ComponentRef Id='binary0' />
+            <ComponentRef Id='ApplicationShortcut' />
+        </Feature>
+
+        <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize' />
+
+        <Property Id='ARPHELPLINK' Value='https://github.com/local/mytodo' />
+
+        <UI>
+            <UIRef Id='WixUI_FeatureTree' />
+        </UI>
+
+    </Product>
+
+</Wix>

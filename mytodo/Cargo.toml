@@ -1,0 +1,63 @@
+[package]
+name        = "mytodo"
+version     = "0.1.0"
+edition     = "2021"
+description = "오프라인 단일 바이너리 할일 관리 데스크탑 앱 (egui + SQLite)"
+authors     = ["MyTodo"]
+license     = "MIT"
+repository  = "https://github.com/local/mytodo"
+default-run = "mytodo"
+
+# cargo-bundle (.app / .deb / .rpm) 메타데이터.
+[package.metadata.bundle]
+name              = "MyTodo"
+identifier        = "dev.mytodo.MyTodo"
+icon              = ["assets/icons/icon-512.png", "assets/icons/icon-1024.png"]
+category          = "Productivity"
+short_description = "MyTodo — 단일 사용자용 로컬 할일 관리"
+long_description  = """
+MyTodo 는 SQLite 단일 파일에 데이터를 저장하는 오프라인 우선 데스크탑 할일 관리 앱입니다.
+egui 기반 네이티브 UI 로 시작 1초 미만, 메모리 100MB 이하를 목표로 합니다."""
+
+# cargo-wix (.msi) 메타데이터. `cargo wix --no-build` 가 wix/main.wxs 를 사용한다.
+[package.metadata.wix]
+upgrade-guid = "5F7E3A4B-9C2D-4E11-9B3F-8A1C6D2E0F47"
+path-guid    = "B8A3D6F2-1E94-4C7A-8D5B-2F3E0A9C1B68"
+license      = false
+eula         = false
+
+[dependencies]
+eframe              = { version = "0.28", default-features = false, features = ["default_fonts", "glow", "persistence"] }
+egui                = "0.28"
+egui_extras         = { version = "0.28", features = ["datepicker"] }
+egui_plot           = "0.28"
+rusqlite            = { version = "0.32", features = ["bundled", "chrono"] }
+rusqlite_migration  = "1.2"
+serde               = { version = "1", features = ["derive"] }
+serde_json          = "1"
+csv                 = "1"
+uuid                = { version = "1", features = ["v4"] }
+chrono              = { version = "0.4", features = ["serde"] }
+rfd                 = "0.15"
+directories         = "5"
+dark-light          = "1"
+anyhow              = "1"
+thiserror           = "1"
+tracing             = "0.1"
+tracing-subscriber  = { version = "0.3", features = ["env-filter"] }
+
+[target.'cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))'.dependencies]
+tray-icon           = "0.19"
+# png 0.17 은 egui_extras 등을 통해 이미 의존 그래프에 들어와 있다.
+# 트레이 아이콘 RGBA 디코딩에만 사용 — image 크레이트(11MB+ 코드) 회피.
+png                 = "0.17"
+
+[target.'cfg(windows)'.build-dependencies]
+winres              = "0.1"
+
+[profile.release]
+opt-level     = "z"
+lto           = true
+codegen-units = 1
+strip         = true
+panic         = "abort"
